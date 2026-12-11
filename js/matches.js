@@ -56,7 +56,7 @@ export function simulateMatch(state,opponent,{live=false,home=true}={}){
  const subs=1+Math.floor(rand()*3);
  const comments=[];
  const push=(minute,text,type="normal")=>comments.push({minute,text,type,goal:type==="goal"});
- const homeName=state.club.name,awayName=opponent?.name||"Rəqib";
+ const userName=state.club.name,rivalName=opponent?.name||"Rəqib";
  const homeGoalMinutes=[],awayGoalMinutes=[];
  for(let i=0;i<hg;i++)homeGoalMinutes.push(Math.floor(rand()*90)+1);
  for(let i=0;i<ag;i++)awayGoalMinutes.push(Math.floor(rand()*90)+1);
@@ -64,15 +64,20 @@ export function simulateMatch(state,opponent,{live=false,home=true}={}){
  for(let i=0;i<hg;i++)goals.push({minute:homeGoalMinutes[i],side:"home"});
  for(let i=0;i<ag;i++)goals.push({minute:awayGoalMinutes[i],side:"away"});
  goals.sort((a,b)=>a.minute-b.minute);
- const awaySide=opponent?.name||"Rəqib";
+ const userSide=home?"home":"away";
+ const homeName=home?userName:rivalName,awayName=home?rivalName:userName;
  for(let minute=1;minute<=90;minute++){
    if(minute===45){push(minute,"45' — Birinci hissə başa çatdı.","break");continue}
    if(minute===90){push(minute,"90' — Matç başa çatdı.","fulltime");continue}
-   const goal=goals.find(g=>g.minute===minute);
-   if(goal){
-     const scorer=goal.side==="home"?"hücumçusu":"hücumçusu";
-     push(minute,`${minute}' — QOL! ${goal.side==="home"?homeName:awaySide} ${scorer} topu qapıdan keçirir!`,"goal");
-   }else if(rand()<.09)push(minute,`${minute}' — ${rand()<.5?homeName:awaySide} təhlükəli hücum qurur.`,"attack");
+   const minuteGoals=goals.filter(g=>g.minute===minute);
+   if(minuteGoals.length){
+     minuteGoals.forEach(goal=>{
+       const matchSide=goal.side==="home"?userSide:userSide==="home"?"away":"home";
+       const teamName=matchSide==="home"?homeName:awayName;
+       push(minute,`${minute}' — QOL! ${teamName} hücumçusu topu qapıdan keçirir!`,"goal");
+       comments[comments.length-1].side=matchSide;
+     });
+   }else if(rand()<.09)push(minute,`${minute}' — ${rand()<.5?homeName:awayName} təhlükəli hücum qurur.`,"attack");
    else if(rand()<.055)push(minute,`${minute}' — Qapıçı möhtəşəm seyv edir.`,"save");
    else if(rand()<.035)push(minute,`${minute}' — Hakim əvəzedilməz qərar verir; cərimə zərbəsi təyin olunur.`,"penalty");
    else if(rand()<.025)push(minute,`${minute}' — Hakim künc zərbəsi işarəsi verir.`,"corner");

@@ -23,9 +23,33 @@ function initialState(club){
   const owned=all.slice(0,24).map(p=>({...p,club:club.name}));
   const other=all.slice(24);
   const lineup=owned.slice(0,11).map(p=>p.id);
-  return{version:2,club:{...club,budget:15000000,weeklyBudget:450000,managerLevel:1,reputation:55,fans:42000},players:[...owned,...other],lineup,captain:lineup[0]||null,roles:{penalty:lineup[1]||null,freeKick:lineup[2]||null,corner:lineup[3]||null},tactics:{formation:"4-3-3",attack:"balanced",mental:"balanced",style:"possession",defense:"medium",press:"medium",pass:"short",tempo:"normal"},league:createLeague(club,owned),season:2026,week:1,chemistry:72,finance:{history:[{label:"Açılış",in:15000000,out:0}],matchIncome:0,expenses:0},stadium:{capacity:12000,seats:1,lights:1,infrastructure:1,safety:1,construction:null},academy:{level:1},training:{level:1},medical:{level:1},scouting:{level:1},store:{level:1},youth:{players:[],scouted:[]},achievements:[],rewards:{last:"",streak:0,weekly:{}},results:[],settings:{language:"az",liveMode:false},cup:null,trainingHistory:[]};
+  return{version:2,club:{...club,budget:15000000,weeklyBudget:450000,managerLevel:1,reputation:55,fans:42000},players:[...owned,...other],lineup,captain:lineup[0]||null,roles:{penalty:lineup[1]||null,freeKick:lineup[2]||null,corner:lineup[3]||null},tactics:{formation:"4-3-3",attack:"balanced",mental:"balanced",style:"possession",defense:"medium",press:"medium",pass:"short",tempo:"normal"},league:createLeague(club,owned),season:2026,week:1,chemistry:72,finance:{history:[{label:"Açılış",in:15000000,out:0}],matchIncome:0,expenses:0},stadium:{capacity:12000,seats:1,lights:1,infrastructure:1,safety:1,construction:null},academy:{level:1},training:{level:1},medical:{level:1},scouting:{level:1},store:{level:1},youth:{players:[],scouted:[]},achievements:[],objectives:createSeasonObjectives(2026),rewards:{last:"",streak:0,weekly:{}},results:[],settings:{language:"az",liveMode:false},cup:null,trainingHistory:[]};
 }
 function autoSave(){if(state)saveGame(state)}
+function createSeasonObjectives(season){
+  return[
+    {id:`points-${season}`,title:"Liqa xalları",description:"Mövsüm ərzində 12 liqa xalı topla.",target:12,reward:300000,type:"points",progress:0,complete:false,claimed:false},
+    {id:`wins-${season}`,title:"Qalib ruhu",description:"Liqa oyunlarında 6 qələbə qazan.",target:6,reward:450000,type:"wins",progress:0,complete:false,claimed:false},
+    {id:`academy-${season}`,title:"Akademiyaya sərmayə",description:"Akademiyadan ən azı bir gənci əsas komandaya yüksəlt.",target:1,reward:250000,type:"promotions",progress:0,complete:false,claimed:false}
+  ];
+}
+function updateObjectives(){
+  if(!Array.isArray(state.objectives)||state.objectives.some(o=>!o.id?.endsWith(String(state.season))))state.objectives=createSeasonObjectives(state.season);
+  const club=state.league.clubs.find(c=>c.short===state.club.short);
+  for(const objective of state.objectives){
+    if(objective.claimed)continue;
+    if(objective.type==="points")objective.progress=club?.points||0;
+    if(objective.type==="wins")objective.progress=club?.won||0;
+    if(objective.type==="promotions")objective.progress=Number(state.youth.promotions||0);
+    if(objective.progress>=objective.target){
+      objective.complete=true;
+      objective.claimed=true;
+      state.club.budget+=objective.reward;
+      state.finance.history.push({label:`Məqsəd: ${objective.title}`,in:objective.reward,out:0});
+      toast(`Məqsəd tamamlandı: ${objective.title} · ${money(objective.reward)}`);
+    }
+  }
+}
 function setupScreen(){
   const colors=["#19a974","#2d65b0","#b93d58","#d59b28","#6d52b5","#e67e22"];
   $("#app").innerHTML=`<main class="setup"><section class="setup-card"><div class="brand"><div class="brand-mark">FC</div><div><strong>FOOTBALL CLUB MANAGER 2026</strong><br><small>Yeni klub yaradın</small></div></div><div class="form-grid">
@@ -69,10 +93,18 @@ function dashboard(el){
   ${card("Gələcək oyun",next?`<div class="match-card"><div><small>Növbəti oyun</small><br><b>${next.home===state.club.short?state.club.name:state.league.clubs.find(c=>c.short===next.home)?.name||next.home} vs ${next.away===state.club.short?state.club.name:state.league.clubs.find(c=>c.short===next.away)?.name||next.away}</b></div><button class="primary" data-go-match>Matçı oyna</button></div>`:"<p>Mövsüm başa çatdı.</p>","col-8")}
   ${card("Liqa vəziyyəti",leagueMini(),"col-4")}
   ${card("Son nəticələr",state.results.length?state.results.slice(-5).reverse().map(r=>`<div class="match-card"><span>${r.home} ${r.hg}-${r.ag} ${r.away}</span><small>${r.date||"Mövsüm"}</small></div>`).join(""):"<p>Hələ nəticə yoxdur.</p>","col-6")}
+  ${card("Mövsüm məqsədləri",objectivesMarkup(),"col-6")}
   ${card("Gündəlik mükafat",`<p>Ardıcıl giriş: <b>${state.rewards.streak}</b> gün</p><button class="primary" id="dailyReward">Günlük mükafatı götür</button>`,"col-6")}</div>`;
   $("[data-go-match]",el)?.addEvent?null:null;
   $("[data-go-match]",el)?.addEventListener("click",()=>{view="matches";render()});
   $("#dailyReward",el).onclick=()=>claimDaily();
+}
+function objectivesMarkup(){
+  if(!Array.isArray(state.objectives)||!state.objectives.length)state.objectives=createSeasonObjectives(state.season);
+  return state.objectives.map(o=>{
+    const progress=Math.min(100,Math.round((o.progress||0)/o.target*100));
+    return`<div class="objective ${o.complete?"complete":""}"><div class="objective-head"><b>${o.title}</b><span>${o.complete?"✓":`${Math.min(o.progress||0,o.target)}/${o.target}`}</span></div><small>${o.description}</small><div class="progress"><i style="width:${progress}%"></i></div><small class="objective-reward">Mükafat: ${money(o.reward)}</small></div>`;
+  }).join("");
 }
 function teamAvg(){const ps=state.lineup.map(id=>state.players.find(p=>p.id===id)).filter(Boolean);return ps.length?Math.round(ps.reduce((n,p)=>n+p.rating,0)/ps.length):0}
 function leagueMini(){const sorted=[...state.league.clubs].sort((a,b)=>b.points-a.points||(b.gf-b.ga)-(a.gf-a.ga)||b.gf-a.gf).slice(0,5);return`<table class="table"><tbody>${sorted.map((c,i)=>`<tr><td>${i+1}</td><td>${c.short}</td><td>${c.points} xal</td></tr>`).join("")}</tbody></table>`}
@@ -138,13 +170,55 @@ function openTransfer(p){
 function matches(el){
   const fixture=state.league.fixtures.find(f=>!f.played&&(f.home===state.club.short||f.away===state.club.short));
   const opponent=fixture?state.league.clubs.find(c=>c.short==(fixture.home===state.club.short?fixture.away:fixture.home)):null;
-  el.innerHTML=`<div class="grid">${card("Cari oyun",fixture?`<div class="match-card"><div><small>${fixture.home===state.club.short?"Ev sahibi":"Səfər"}</small><h2>${state.club.name} <span style="color:var(--gold)">VS</span> ${opponent?.name||"Rəqib"}</h2></div><div><button class="secondary" id="instantMatch">Ani simulyasiya</button> <button class="primary" id="liveMatch">Canlı simulyasiya</button></div></div><div id="matchLog" class="live-log"></div>`:"<p>Bütün mövsüm oyunları tamamlanıb.</p>","col-12")}</div>`;
+  const isHome=fixture?.home===state.club.short;
+  el.innerHTML=`<div class="grid">${card("Matç günü",fixture?`<div class="matchday-banner"><div class="matchday-kicker">${isHome?"EV OYUNU":"SƏFƏR OYUNU"} <span>·</span> Həftə ${fixture.round||state.week}</div><div class="matchday-teams"><div class="matchday-club"><div class="matchday-crest" style="--club-color:${isHome?state.club.color:"#34516c"}">${isHome?state.club.logo||"FC":opponent?.short||"OP"}</div><b>${isHome?state.club.name:opponent?.name||"Rəqib"}</b><small>Reytinq ${isHome?teamAvg():opponent?.rating||55}</small></div><div class="matchday-vs">VS</div><div class="matchday-club"><div class="matchday-crest" style="--club-color:${isHome?"#34516c":state.club.color}">${isHome?opponent?.short||"OP":state.club.logo||"FC"}</div><b>${isHome?opponent?.name||"Rəqib":state.club.name}</b><small>Reytinq ${isHome?opponent?.rating||55:teamAvg()}</small></div></div><div class="matchday-actions"><button class="secondary" id="instantMatch">Ani simulyasiya</button><button class="primary" id="liveMatch">⚽ Canlı matç mərkəzi</button></div></div><div id="matchLog"></div>`:"<p>Bütün mövsüm oyunları tamamlanıb.</p>","col-12")}</div>`;
   if(fixture)$("#instantMatch",el)?.addEventListener("click",()=>playFixture(fixture,opponent,false));if(fixture)$("#liveMatch",el)?.addEventListener("click",()=>playFixture(fixture,opponent,true));
 }
 function playFixture(fixture,opponent,live){
   if(fixture.played)return toast("Bu oyun artıq qeydə alınıb");
   const result=simulateMatch(state,opponent,{live,home:fixture.home===state.club.short});
-  if(live){const log=$("#matchLog");log.innerHTML="";let i=0;if(liveTimer)clearInterval(liveTimer);liveTimer=setInterval(()=>{if(i>=result.comments.length)return clearInterval(liveTimer);const c=result.comments[i++];const div=document.createElement("div");div.className="log-line"+(typeof c==="object"&&c.goal?" goal":"");div.textContent=typeof c==="string"?c:c.text;log.prepend(div)},180)}else{$("#matchLog").innerHTML=`<div class="card"><h2>${result.homeGoals} - ${result.awayGoals}</h2><div class="metric-row"><div class="metric"><small>Topa sahiblik</small><strong>${result.stats.possession}%</strong></div><div class="metric"><small>Zərbələr</small><strong>${result.stats.shots}</strong></div><div class="metric"><small>Künclər</small><strong>${result.stats.corners}</strong></div><div class="metric"><small>Qayda pozuntuları</small><strong>${result.stats.fouls}</strong></div></div></div>`+result.comments.slice(-6).map(c=>`<div class="log-line ${typeof c==="object"&&c.goal?"goal":""}">${typeof c==="string"?c:c.text}</div>`).join("")}
+  const log=$("#matchLog");
+  if(live){
+    log.innerHTML=matchCenterMarkup(result,opponent,fixture,true);
+    let minute=0;
+    let liveHomeGoals=0,liveAwayGoals=0;
+    if(liveTimer)clearInterval(liveTimer);
+    liveTimer=setInterval(()=>{
+      minute++;
+      const current=$("#liveMinute");
+      const progress=$("#matchProgress");
+      if(current)current.textContent=minute<=45?`${minute}' · 1-ci hissə`:`${minute}' · 2-ci hissə`;
+      if(progress)progress.style.width=`${minute/90*100}%`;
+      const events=result.comments.filter(c=>c.minute===minute);
+      events.forEach(event=>{
+        const node=document.createElement("div");
+        node.className=`log-line ${event.goal?"goal":""} ${event.type||""}`;
+        node.textContent=event.text;
+        $("#liveEvents")?.prepend(node);
+        if(event.goal){
+          if(event.side==="home")liveHomeGoals++;
+          else liveAwayGoals++;
+          if($("#homeScore"))$("#homeScore").textContent=liveHomeGoals;
+          if($("#awayScore"))$("#awayScore").textContent=liveAwayGoals;
+        }
+      });
+      if(minute>=90){
+        clearInterval(liveTimer);
+        const label=$("#liveMinute");
+        if(label)label.textContent="FT · Matç başa çatdı";
+        const badge=$("#matchStatus");
+        if(badge)badge.textContent="TAMAMLANIB";
+      }
+    },90);
+  }else{
+    log.innerHTML=matchCenterMarkup(result,opponent,fixture,false);
+    result.comments.slice(-8).reverse().forEach(event=>{
+      const node=document.createElement("div");
+      node.className=`log-line ${event.goal?"goal":""} ${event.type||""}`;
+      node.textContent=event.text;
+      $("#matchEvents")?.append(node);
+    });
+  }
   const hg=result.homeGoals,ag=result.awayGoals;const mine=fixture.home===state.club.short?hg:ag,other=fixture.home===state.club.short?ag:hg;
   updateLeague(fixture,hg,ag);fixture.played=true;state.results.push({home:fixture.home,away:fixture.away,hg,ag,date:`Həftə ${state.week}`});
   const fans=fixture.home===state.club.short?state.club.fans||42000:Math.round((state.club.fans||42000)*.18);
@@ -154,8 +228,21 @@ function playFixture(fixture,opponent,live){
   state.club.budget+=income-wages;
   state.club.reputation=Math.max(0,Math.min(100,state.club.reputation+(mine>other?2:mine===other?0:-1)));
   if(mine>other)state.club.fans=Math.min(150000,(state.club.fans||42000)+700);
-  state.finance.history.push({label:"Matç gəliri və maaşlar",in:income,out:wages});state.week++;advanceWeek();autoSave();
+  state.finance.history.push({label:"Matç gəliri və maaşlar",in:income,out:wages});state.week++;advanceWeek();updateObjectives();autoSave();
   if(!live)setTimeout(()=>toast(`Oyun bitdi: ${result.homeGoals}-${result.awayGoals}`),100);
+}
+function matchCenterMarkup(result,opponent,fixture,live){
+  const clubAtHome=fixture.home===state.club.short;
+  const homeName=clubAtHome?state.club.name:opponent?.name||"Rəqib";
+  const awayName=clubAtHome?opponent?.name||"Rəqib":state.club.name;
+  const homeGoals=result.homeGoals,awayGoals=result.awayGoals;
+  const homePossession=clubAtHome?result.stats.possession:100-result.stats.possession;
+  const homeShots=clubAtHome?result.stats.shots:result.stats.rivalShots;
+  const awayShots=clubAtHome?result.stats.rivalShots:result.stats.shots;
+  const homeOnTarget=clubAtHome?result.stats.shotsOnTarget:result.stats.rivalShotsOnTarget;
+  const awayOnTarget=clubAtHome?result.stats.rivalShotsOnTarget:result.stats.shotsOnTarget;
+  const stat=(label,value)=>`<div class="match-stat"><small>${label}</small><b>${value}</b></div>`;
+  return`<section class="match-center"><div class="match-center-top"><span id="matchStatus">${live?"CANLI MATÇ":"MATÇ NƏTİCƏSİ"}</span><b id="liveMinute">${live?"0' · 1-ci hissə":"FT · 90 dəqiqə"}</b></div><div class="match-scoreboard"><div><span class="score-crest">${clubAtHome?state.club.logo||"FC":opponent?.short||"OP"}</span><b>${homeName}</b></div><strong><span id="homeScore">${live?0:homeGoals}</span><i>:</i><span id="awayScore">${live?0:awayGoals}</span></strong><div><span class="score-crest">${clubAtHome?opponent?.short||"OP":state.club.logo||"FC"}</span><b>${awayName}</b></div></div>${live?`<div class="match-progress"><i id="matchProgress"></i></div>`:""}<div class="match-stats">${stat("Topa sahiblik",`${homePossession}% · ${100-homePossession}%`)}${stat("Zərbələr",`${homeShots} · ${awayShots}`)}${stat("Dəqiq zərbələr",`${homeOnTarget} · ${awayOnTarget}`)}${stat("Künclər",result.stats.corners)}${stat("Qayda pozuntuları",result.stats.fouls)}${stat("Sarı vərəqələr",result.stats.yellowCards)}${stat("Qırmızı",result.stats.redCards)}${stat("Ofsayd",result.stats.offsides)}${stat("Zədə",result.stats.injuries)}</div><div class="match-events-title">MATÇ HADİSƏLƏRİ</div><div id="${live?"liveEvents":"matchEvents"}" class="live-log"></div></section>`;
 }
 function updateLeague(f,mine,other){
   const home=f.home,away=f.away;const hc=state.league.clubs.find(c=>c.short===home),ac=state.league.clubs.find(c=>c.short===away);hc.played++;ac.played++;hc.gf+=mine;hc.ga+=other;ac.gf+=other;ac.ga+=mine;if(mine>other){hc.won++;ac.lost++;hc.points+=3}else if(mine<other){ac.won++;hc.lost++;ac.points+=3}else{hc.drawn++;ac.drawn++;hc.points++;ac.points++}
@@ -188,6 +275,7 @@ function league(el){
     state.league=createLeague(state.club,state.players);
     state.results=[];
     state.cup=null;
+    state.objectives=createSeasonObjectives(state.season);
     autoSave();toast(`${state.season} mövsümünə keçildi`);
     render();
   });
@@ -218,7 +306,7 @@ function youth(el){
   el.innerHTML=`<div class="grid">${card("Akademiya gəncləri",`<div class="player-grid">${state.youth.players.map(p=>`<button class="player-card" data-youth="${p.id}" style="width:100%;text-align:left;color:inherit"><b>${p.name}</b><br><span class="tag">${p.pos}</span> <span class="tag">${p.age} yaş</span><div style="margin-top8px">Reytinq ${p.rating} · Potensial <b>${p.potential}</b></div></button>`).join("")||"<p>Akademiyada gənc yoxdur. Yeni istedad skautlayın.</p>"}</div><button class="primary" id="scoutYouth" style="margin-top12px">Yeni istedad skautla</button>`,"col-8")}
   ${card("Akademiya səviyyəsi",`<p>Akademiya: <b>Səviyyə ${state.stadium?.youth||1}</b></p><div class="progress"><i style="width:${Math.min(100,(state.stadium?.youth||1)*20)}%"></i></div><p>Skaut maliyyəti: €50.000</p>`,"col-4")}</div>`;
   $("#scoutYouth",el).onclick=()=>{if(state.club.budget<50000)return toast("Kifayət qədər büdcə yoxdur");state.club.budget-=50000;generateYouth();autoSave();render()};
-  $$("[data-youth]",el).forEach(b=>b.onclick=()=>{const p=state.youth.players.find(x=>x.id===b.dataset.youth);const modal=document.createElement("div");modal.className="modal-backdrop";modal.innerHTML=`<div class="modal"><h2>${p.name}</h2><p>${p.age} yaş · ${p.pos} · Potensial ${p.potential}</p><button class="primary" id="signYouth">Əsas müqavilə imzala</button> <button class="secondary" data-close>Bağla</button></div>`;document.body.append(modal);$("[data-close]",modal).onclick=()=>modal.remove();$("#signYouth",modal).onclick=()=>{state.players.push({...p,club:state.club.name,nation:"Azərbaycan",value:p.value,wage:500,contract:3,fitness:90,morale:75,form:70,technical:{},physical:{},mental:{}});state.youth.players=state.youth.players.filter(x=>x.id!==p.id);modal.remove();toast(`${p.name} müqavilə imzaladı`);autoSave();render()}});
+  $$("[data-youth]",el).forEach(b=>b.onclick=()=>{const p=state.youth.players.find(x=>x.id===b.dataset.youth);const modal=document.createElement("div");modal.className="modal-backdrop";modal.innerHTML=`<div class="modal"><h2>${p.name}</h2><p>${p.age} yaş · ${p.pos} · Potensial ${p.potential}</p><button class="primary" id="signYouth">Əsas müqavilə imzala</button> <button class="secondary" data-close>Bağla</button></div>`;document.body.append(modal);$("[data-close]",modal).onclick=()=>modal.remove();$("#signYouth",modal).onclick=()=>{state.players.push({...p,club:state.club.name,nation:"Azərbaycan",value:p.value,wage:500,contract:3,fitness:90,morale:75,form:70,technical:{},physical:{},mental:{}});state.youth.players=state.youth.players.filter(x=>x.id!==p.id);state.youth.promotions=(state.youth.promotions||0)+1;updateObjectives();modal.remove();toast(`${p.name} müqavilə imzaladı`);autoSave();render()}});
 }
 
 function stadium(el){
