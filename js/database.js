@@ -17,6 +17,9 @@ export function createPlayers(count=180,seed=2606){
       mental:{vision:40+Math.floor(rnd()*55),positioning:40+Math.floor(rnd()*55),decisions:40+Math.floor(rnd()*55),leadership:40+Math.floor(rnd()*55),composure:40+Math.floor(rnd()*55),workrate:40+Math.floor(rnd()*55)}};
     p.value=Math.round(p.value*(p.age<21?1.25:1));
     p.club=i<24?"Gəncə FC":"Free";
+    p.fatigue=100-p.fitness;
+    p.injury=false;
+    p.retired=false;
     players.push(p);
   }
   return players;

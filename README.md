@@ -1,5 +1,8 @@
 # FOOTBALL CLUB MANAGER 2026 (FCM 26)
 
+## V2.0
+V2.0 yerli futbol menecment mühərrikini təkmilləşdirir: vahid taktika ID-ləri, mövqelərə görə oyun gücü, canlı 90 dəqiqəlik hadisələr, mövsüm arxivi, daha təhlükəsiz save migrasiyası və təkrar kubok/mövsüm mükafatı qarşısının alınması.
+
 Azərbaycan dilində işləyən, mobil və masaüstü brauzerlər üçün PWA futbol menecment simulyasiya oyunu. Layihə backend, API açarı və pul xərcləri tələb etmir.
 
 ## Əsas sistemlər
