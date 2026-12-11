@@ -1,0 +1,14 @@
+{
+  "name": "FOOTBALL CLUB MANAGER 2026",
+  "short_name": "FCM 26",
+  "description": "Azərbaycan futbol menecment simulyasiya oyunu",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#07111f",
+  "theme_color": "#07111f",
+  "orientation": "portrait-primary",
+  "icons": [
+    {"src":"./assets/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
+  ]
+}

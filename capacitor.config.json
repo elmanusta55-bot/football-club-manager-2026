@@ -1,0 +1,9 @@
+{
+  "appId": "com.fcm26.footballmanager",
+  "appName": "FCM 26",
+  "webDir": ".",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}
